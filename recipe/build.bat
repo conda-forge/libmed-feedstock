@@ -17,8 +17,16 @@ set FCFLAGS=/fpp /nologo %FCFLAGS%
 python %RECIPE_DIR%\fix_iface.py ..
 if errorlevel 1 exit 1
 
+:: Intel MPI (impi-devel): FindMPI does not know the conda layout on Windows,
+:: so point it at the headers and impi.lib explicitly.
+set "MPI_OPTIONS=-D MEDFILE_USE_MPI=False"
+if "%mpi%"=="impi" (
+  set "MPI_OPTIONS=-D MEDFILE_USE_MPI=True -D MPI_C_INCLUDE_PATH=%LIBRARY_INC% -D MPI_C_LIBRARIES=%LIBRARY_LIB%\impi.lib -D MPI_CXX_SKIP_MPICXX=ON -D MPI_Fortran_LIBRARIES=%LIBRARY_LIB%\impi.lib"
+)
+
 cmake -G "Ninja" ^
   %CMAKE_ARGS% ^
+  %MPI_OPTIONS% ^
   -D HDF5_BUILD_FORTRAN:BOOL=ON ^
   -D CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS:BOOL=ON ^
   -D Python_FIND_STRATEGY:STRING=LOCATION ^

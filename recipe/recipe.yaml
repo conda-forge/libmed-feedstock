@@ -3,7 +3,7 @@ schema_version: 1
 context:
   name: libmed
   version: "4.2"
-  build: 29
+  build: 30
   sha256: a0193de4f0fef916ea9b83fb3e69e0717068a6bb41474ea8b6b0dece10b56d13
   mpi_prefix: ${{ mpi }}
 
@@ -44,7 +44,7 @@ build:
   # `pkg * nompi_*` for no mpi
   number: ${{ build|int + 100 if mpi == "nompi" else build|int }}
   string: ${{ mpi_prefix }}_h${{ hash }}_${{ build }}
-  skip: (mpi != "nompi" and (osx or win))
+  skip: mpi != "nompi" and osx
 
 requirements:
   build:
@@ -72,11 +72,15 @@ requirements:
       then: hdf5 * mpi_${{ mpi }}_*
       else: hdf5 * nompi_*
     - zlib
-    - if: mpi != "nompi"
+    # Windows MPI is Intel MPI. impi-devel run-exports impi_rt pinned to x.x.x,
+    # so the version has to be the globally pinned one that hdf5 uses too.
+    - if: mpi == "impi"
+      then: impi-devel
+    - if: mpi != "nompi" and mpi != "impi"
       then: ${{ mpi }}
   run:
     - python
-    - if: mpi != "nompi"
+    - if: mpi != "nompi" and mpi != "impi"
       then: ${{ mpi }}
     - ${{ pin_compatible('hdf5', upper_bound='x.x') }}
   run_exports:
@@ -105,6 +109,30 @@ tests:
         then: nm ${PREFIX}/lib/libmedC.so | grep MEDlibraryNumVersion
       - if: build_platform == target_platform
         then: pytest -v tests
+  - if: mpi == "impi"
+    then:
+      # Without a compiler in the environment, so that a missing runtime
+      # dependency is not hidden by the one the compiler brings along.
+      - files:
+          recipe:
+            - tests_impi/test_load_dlls.py
+        requirements:
+          run:
+            - python
+        script:
+          - python tests_impi/test_load_dlls.py
+      # Writes and reads one MED file from 2 ranks. See run_test.bat.
+      - files:
+          recipe:
+            - tests_impi/
+        requirements:
+          run:
+            - ${{ compiler('c') }}
+            - ${{ stdlib("c") }}
+            - ${{ compiler('fortran') }}
+            - impi-devel
+        script:
+          - call tests_impi\run_test.bat
 
 about:
   license: LGPL-3.0-only
