@@ -2,12 +2,10 @@ mpi:
   - nompi
   - mpich  # [unix]
   - openmpi  # [unix]
-  - msmpi # [win]
+  - impi  # [win]
 
 fortran_compiler:   # [win]
     - ifx           # [win]
 
 fortran_compiler_version:   # [win]
     - '2025.*'              # [win]
-impi_devel:                 # [win]
-  - 2021.17                 # [win]
